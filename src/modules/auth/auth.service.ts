@@ -14,6 +14,9 @@ const login = async (email: string, password: string) => {
   return user;
 };
 
+const logOut = async () => {};
+
 export const AuthService = {
   login,
+  logOut,
 };
