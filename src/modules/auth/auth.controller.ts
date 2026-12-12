@@ -11,7 +11,9 @@ const login: RequestHandler = async (req, res) => {
     },
   });
 };
+const logOut = async () => {};
 
 export const AuthController = {
   login,
+  logOut
 };
