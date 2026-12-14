@@ -26,21 +26,48 @@ const register: RequestHandler = async (req, res, next) => {
 };
 const login: RequestHandler = async (req, res, next) => {
   try {
-    const email = String(req.body?.email || "").trim();
-    const password = String(req.body?.password || "");
+    const { email, password } = req.body;
 
-    if (!email || !password) {
-      throw new AppError(
-        httpStatus.BAD_REQUEST,
-        "Email and password are required",
-      );
-    }
-    // const userTokens = await createUserTokens(user)
+    const { user, token } = await AuthService.login(email, password);
+
+    res.send({
+      message: "User Logged in Successfully",
+      data: {
+        user,
+        token,
+      },
+    });
+  } catch (error) {
+    res.send({
+      message: error instanceof Error ? error.message : "Something went wrong",
+      data: error,
+    });
+  }
+};
+const logOut: RequestHandler = async (req, res, next) => {
+  try {
+    const result = await AuthService.logOut();
+
+    const isProduction = process.env.NODE_ENV === "production";
+    const cookieOptions = {
+      httpOnly: true,
+      sameSite: isProduction ? ("none" as const) : ("lax" as const),
+      secure: isProduction,
+      path: "/",
+    };
+
+    res.clearCookie("refreshToken", cookieOptions);
+    res.clearCookie("accessToken", cookieOptions);
+
+    res.status(httpStatus.OK ?? 200).json({
+      success: true,
+      message: "Logged out successfully",
+      data: result,
+    });
   } catch (err) {
     next(err);
   }
 };
-const logOut = async () => {};
 
 export const AuthController = {
   register,

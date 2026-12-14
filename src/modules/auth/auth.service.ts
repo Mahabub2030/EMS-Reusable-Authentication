@@ -1,65 +1,32 @@
-import bcrypt from "bcryptjs";
 import httpStatus from "http-status-codes";
-import pool from "../../config";
+
 import AppError from "../../errorHelpers/AppError";
-import { createUserTokens } from "../../utils/userToken";
-import { IUser } from "./auth.interface";
+
 import { passwordHelpers } from "../../utils/passwordHelpers";
+import pool from "../../config";
+import { IUser } from "./auth.interface";
+import { jwtHelpers } from "../../utils/jwtHelpers";
 
 const login = async (email: string, password: string) => {
-  const normalizedEmail = email.trim().toLowerCase();
-  const isUserExist = await pool.query<IUser>(
-    `
-    SELECT
-      id,
-      COALESCE(full_name, username) AS name,
-      email,
-      password,
-      role,
-      is_verified,
-      is_active,
-      is_deleted
-    FROM users
-    WHERE email = $1
-    LIMIT 1
-    `,
-    [normalizedEmail],
+  const isUserExists = await pool.query<IUser>(
+    "SELECT * FROM users WHERE email =$1",
+    [email],
   );
-
-  const user = isUserExist.rows[0];
-  if (!user || !user.password) {
-    throw new AppError(httpStatus.UNAUTHORIZED, "Invalid email or password");
+  const user = isUserExists.rows[0];
+  if (
+    !user ||
+    !passwordHelpers.compareHash(password, user.password as string)
+  ) {
+    const error = new Error("Invalid Email or Password");
+    throw error;
   }
 
-  if (user.is_deleted) {
-    throw new AppError(httpStatus.FORBIDDEN, "Your account is deleted");
-  }
-
-  if (user.is_active === "BLOCKED" || user.is_active === "SUSPENDED") {
-    throw new AppError(
-      httpStatus.FORBIDDEN,
-      `Your account is ${user.is_active}`,
-    );
-  }
-
-  const isPasswordMatch = await bcrypt.compare(password, user.password);
-  if (!isPasswordMatch) {
-    throw new AppError(httpStatus.UNAUTHORIZED, "Invalid email or password");
-  }
-
-  const tokens = createUserTokens({
+  const token = jwtHelpers.generateToken({
     id: user.id,
     email: user.email,
     role: user.role,
   });
-
-  const { password: _password, ...safeUser } = user;
-
-  return {
-    user: safeUser,
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-  };
+  return { user, token };
 };
 
 const logOut = async () => {
