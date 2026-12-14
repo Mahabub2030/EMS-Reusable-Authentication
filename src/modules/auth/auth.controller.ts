@@ -1,7 +1,29 @@
 import type { RequestHandler } from "express";
 import AppError from "../../errorHelpers/AppError";
 import httpStatus from "http-status-codes";
+import { AuthService } from "./auth.service";
 
+const register: RequestHandler = async (req, res, next) => {
+  try {
+    const result = await AuthService.register(req.body);
+
+    res.status(httpStatus.CREATED ?? 201).json({
+      success: true,
+      message: "User Registered Successfully",
+      data: result,
+    });
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+      return;
+    }
+
+    next(error);
+  }
+};
 const login: RequestHandler = async (req, res, next) => {
   try {
     const email = String(req.body?.email || "").trim();
@@ -21,6 +43,7 @@ const login: RequestHandler = async (req, res, next) => {
 const logOut = async () => {};
 
 export const AuthController = {
+  register,
   login,
   logOut,
 };
